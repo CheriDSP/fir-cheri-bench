@@ -31,7 +31,7 @@ typedef void (*test_fn)(void);
     run_test(#fn, fn);                                                         \
   } while (0)
 
-void fail(int line, const char *fmt, ...);
+void fail(int line, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 void check_near(double lhs, double rhs, double absolute_tolerance,
                 double relative_tolerance, const char *expr, int line);
 void run_test(const char *test_name, test_fn fn);
