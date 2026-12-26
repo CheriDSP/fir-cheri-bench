@@ -1,2 +1,3 @@
 .deploy_stamp
 /out
+__pycache__/
