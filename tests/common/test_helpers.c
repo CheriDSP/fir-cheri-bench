@@ -8,16 +8,49 @@ static bool current_failed = false;
 static int tests_passed = 0;
 static int tests_failed = 0;
 static int tests_skipped = 0;
+static char error_log[4096];
+static size_t error_log_len = 0;
+static bool error_log_truncated = false;
+
+static void error_vprintf(const char *fmt, va_list args) {
+  if (error_log_len >= sizeof(error_log) - 1) {
+    error_log_truncated = true;
+    return;
+  }
+
+  size_t remaining = sizeof(error_log) - error_log_len;
+  int written = vsnprintf(error_log + error_log_len, remaining, fmt, args);
+  if (written < 0) {
+    error_log_truncated = true;
+    return;
+  }
+
+  if ((size_t)written >= remaining) {
+    error_log_len = sizeof(error_log) - 1;
+    error_log_truncated = true;
+  } else {
+    error_log_len += (size_t)written;
+  }
+}
+
+static void error_printf(const char *fmt, ...) {
+  va_list args;
+  va_start(args, fmt);
+  error_vprintf(fmt, args);
+  va_end(args);
+}
 
 void fail(int line, const char *fmt, ...) {
   current_failed = true;
 
+  error_printf("  %s:%d: ", current_test, line);
+
   va_list arguments;
-  printf("  %s:%d: ", current_test, line);
   va_start(arguments, fmt);
-  vprintf(fmt, arguments);
+  error_vprintf(fmt, arguments);
   va_end(arguments);
-  printf("\n");
+
+  error_printf("\n");
 }
 
 void check_near(double lhs, double rhs, double absolute_tolerance,
@@ -36,10 +69,19 @@ void check_near(double lhs, double rhs, double absolute_tolerance,
 void run_test(const char *test_name, test_fn fn) {
   current_test = test_name;
   current_failed = false;
+  error_log_len = 0;
+  error_log[0] = '\0';
+  error_log_truncated = false;
+
+  printf("[RUN] %s\n", test_name);
+
   fn();
   if (current_failed) {
     tests_failed++;
-    printf("[FAIL] %s\n", test_name);
+    printf("[FAIL] %s\n%s", test_name, error_log);
+    if (error_log_truncated) {
+      printf("  ... error output truncated ...\n");
+    }
   } else {
     tests_passed++;
     printf("[PASS] %s\n", test_name);
