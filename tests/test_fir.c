@@ -14,7 +14,7 @@ static const char *abi_name(void) {
 
 static void test_abi_sanity(void) {
 #ifdef __CHERI_PURE_CAPABILITY__
-  CHECK(sizeof(void *) == 14);
+  CHECK(sizeof(void *) == 16);
 #else
   CHECK(sizeof(void *) == 8);
 #endif
