@@ -96,6 +96,28 @@ static void test_api_contract(void) {
   fir_delete(filter);
 }
 
+static void test_kernel_copy(void) {
+  float kernel[3] = {1.0f, 2.0f, 3.0f};
+  const size_t kernel_size = sizeof(kernel) / sizeof(kernel[0]);
+  const float input[3] = {1.0f, 0.0f, 0.0f};
+  const float expected[3] = {1.0f, 2.0f, 3.0f};
+  float output[3] = {0.0f, 0.0f, 0.0f};
+  const size_t output_size = sizeof(output) / sizeof(output[0]);
+
+  fir_t *filter = fir_new(kernel, kernel_size);
+  REQUIRE(filter != NULL);
+
+  // changing kernel array doesn't change internal kernel in fir_t
+  kernel[0] = 100.0f;
+  kernel[1] = 200.0f;
+  kernel[2] = 300.0f;
+
+  fir_process_block(filter, input, output, output_size);
+  CHECK_EXACT_ARRAY(output, expected, output_size);
+
+  fir_delete(filter);
+}
+
 int main(void) {
   // line buffering ensures stdout is flushed in tests that crash
   setvbuf(stdout, NULL, _IOLBF, 0);
@@ -106,6 +128,7 @@ int main(void) {
   RUN_TEST(test_abi_sanity);
   RUN_TEST(test_golden_vectors);
   RUN_TEST(test_api_contract);
+  RUN_TEST(test_kernel_copy);
 
   return test_summary();
 }
