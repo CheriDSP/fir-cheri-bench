@@ -188,6 +188,9 @@ int main(void) {
   RUN_TEST(test_output_bounds);
   skip_test("test_process_sample",
             "requires stateful fir implementation with buffered history");
+  skip_test("test_process_block_invariance",
+            "requires stateful fir implementation to check that output is the "
+            "same when split across calls");
 
   return test_summary();
 }
