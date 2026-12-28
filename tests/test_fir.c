@@ -141,6 +141,38 @@ static void test_input_unchanged(void) {
   fir_delete(filter);
 }
 
+static void test_output_bounds(void) {
+  const float kernel[2] = {1.0f, 0.5f};
+  const size_t kernel_size = sizeof(kernel) / sizeof(kernel[0]);
+  const float input[4] = {1.0f, 2.0f, 3.0f, 4.0f};
+  const size_t n_samples = sizeof(input) / sizeof(input[0]);
+  const float expected[4] = {1.0f, 2.5f, 4.0f, 5.5f};
+  const float reference_output[5] = {42.0f, 42.0f, 42.0f, 42.0f, 42.0f};
+  float output[5];
+  const size_t output_size = sizeof(output) / sizeof(output[0]);
+  REQUIRE(
+      output_size >
+      n_samples); // output needs to be at least one element longer than input
+                  // in order to correctly check the fir_process_block bounds
+
+  memcpy(output, reference_output, sizeof(output));
+
+  fir_t *filter = fir_new(kernel, kernel_size);
+  REQUIRE(filter != NULL);
+
+  fir_process_block(filter, input, output, n_samples);
+
+  CHECK_EXACT(
+      output[n_samples],
+      reference_output[n_samples]); // an element outside of fir_process_block
+                                    // bounds stays untouched
+  CHECK_EXACT_ARRAY(
+      output, expected,
+      n_samples); // elements up to n_samples are correctly written
+
+  fir_delete(filter);
+}
+
 int main(void) {
   // line buffering ensures stdout is flushed in tests that crash
   setvbuf(stdout, NULL, _IOLBF, 0);
@@ -153,6 +185,9 @@ int main(void) {
   RUN_TEST(test_api_contract);
   RUN_TEST(test_kernel_copy);
   RUN_TEST(test_input_unchanged);
+  RUN_TEST(test_output_bounds);
+  skip_test("test_process_sample",
+            "requires stateful fir implementation with buffered history");
 
   return test_summary();
 }
