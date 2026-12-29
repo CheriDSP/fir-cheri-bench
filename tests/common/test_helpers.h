@@ -5,6 +5,11 @@
 
 typedef void (*test_fn)(void);
 
+#define FAIL(...)                                                              \
+  do {                                                                         \
+    fail(__LINE__, __VA_ARGS__);                                               \
+  } while (0)
+
 #define CHECK(cond)                                                            \
   do {                                                                         \
     if (!(cond)) {                                                             \

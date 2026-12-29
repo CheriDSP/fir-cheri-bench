@@ -15,10 +15,12 @@ OUT_DIR ?= out
 ABIS = purecap hybrid plain
 IMPLS = conv
 BINS = $(foreach abi,$(ABIS),$(foreach impl,$(IMPLS),$(OUT_DIR)/$(abi)/fir_$(impl)))
-TEST_SUITES = test_fir
-TEST_BINS = $(foreach abi,$(ABIS),$(foreach impl,$(IMPLS),$(OUT_DIR)/$(abi)/$(addsuffix _$(impl),$(TEST_SUITES))))
+TEST_SUITES = test_fir test_sigprot
+TEST_BINS = $(foreach abi,$(ABIS),$(foreach impl,$(IMPLS),$(foreach suite,$(TEST_SUITES),$(OUT_DIR)/$(abi)/$(suite)_$(impl))))
 
 # deployment constants
+CHERIBUILD ?= $(HOME)/Dev/cheribuild/cheribuild.py
+CHERIBUILD_QEMU_TARGET = run-riscv64-purecap
 TARGET_DEST ?= localhost
 TARGET_PORT ?= 2222
 TARGET_USER ?= root
@@ -37,6 +39,9 @@ TEST_REMOTE_OUT = $(TARGET_DIR)/$(OUT_DIR)
 
 .DEFAULT_GOAL := build
 build: $(BINS)
+
+start-qemu:
+	$(CHERIBUILD) $(CHERIBUILD_QEMU_TARGET) --run/ssh-forwarding-port $(TARGET_PORT)
 
 # compiling of binary in given ABI
 define BIN_RULE
@@ -107,6 +112,7 @@ help:
 	@echo
 	@echo "Targets:"
 	@echo "  build                         Build all ABI/impl binaries (default)"
+	@echo "  start-qemu                    Starts CheriBSD in QEMU"
 	@echo "  purecap                       Build purecap binaries"
 	@echo "  hybrid                        Build hybrid binaries"
 	@echo "  plain                         Build plain RV64 binaries"
