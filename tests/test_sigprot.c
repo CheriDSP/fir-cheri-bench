@@ -167,6 +167,34 @@ static void test_output_pointer_store_permission_removed(void) {
 
   fir_delete(filter);
 }
+
+static void process_block_load_permission_removed(void *context) {
+  fir_block *block = (fir_block *)context;
+  const float *unreadable_input =
+      cheri_perms_clear(block->input, CHERI_PERM_LOAD);
+  fir_process_block(block->filter, unreadable_input, block->output,
+                    block->n_samples);
+}
+
+static void test_input_pointer_load_permission_removed(void) {
+  const float kernel[1] = {1.0f};
+  const size_t kernel_size = sizeof(kernel) / sizeof(kernel[0]);
+  const float input[4] = {1.0f, 2.0f, 3.0f, 4.0f};
+  const size_t n_samples = sizeof(input) / sizeof(input[0]);
+  float output[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+
+  fir_t *filter = fir_new(kernel, kernel_size);
+  REQUIRE(filter != NULL);
+
+  fir_block block = {.filter = filter,
+                     .input = input,
+                     .output = output,
+                     .n_samples = n_samples};
+  expect_sigprot(PROT_CHERI_PERM, process_block_load_permission_removed,
+                 &block);
+
+  fir_delete(filter);
+}
 #endif
 
 int main(void) {
@@ -176,6 +204,7 @@ int main(void) {
   RUN_TEST(test_output_buffer_too_small);
   RUN_TEST(test_output_pointer_tag_cleared);
   RUN_TEST(test_output_pointer_store_permission_removed);
+  RUN_TEST(test_input_pointer_load_permission_removed);
 #else
   skip_test("test_output_buffer_too_small",
             "requires purecap capability bounds not present in hybrid or plain "
@@ -184,6 +213,9 @@ int main(void) {
             "requires capability tag operations not present in hybrid or plain "
             "modes");
   skip_test("test_output_pointer_store_permission_removed",
+            "requires capability permission operations not present in hybrid "
+            "or plain modes");
+  skip_test("test_input_pointer_load_permission_removed",
             "requires capability permission operations not present in hybrid "
             "or plain modes");
 #endif
