@@ -2,6 +2,7 @@
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <time.h>
 
 static const char *current_test = "";
 static bool current_failed = false;
@@ -11,6 +12,15 @@ static int tests_skipped = 0;
 static char error_log[4096];
 static size_t error_log_len = 0;
 static bool error_log_truncated = false;
+static double total_test_seconds = 0.0;
+
+static double now_seconds(void) {
+  struct timespec ts;
+  if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
+    return 0.0;
+  }
+  return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
+}
 
 static void error_vprintf(const char *fmt, va_list args) {
   if (error_log_len >= sizeof(error_log) - 1) {
@@ -75,16 +85,20 @@ void run_test(const char *test_name, test_fn fn) {
 
   printf("[RUN] %s\n", test_name);
 
+  double start = now_seconds();
   fn();
+  double elapsed = now_seconds() - start;
+  total_test_seconds += elapsed;
+
   if (current_failed) {
     tests_failed++;
-    printf("[FAIL] %s\n%s", test_name, error_log);
+    printf("[FAIL] %s (%.3f ms)\n%s", test_name, elapsed * 1000.0, error_log);
     if (error_log_truncated) {
       printf("  ... error output truncated ...\n");
     }
   } else {
     tests_passed++;
-    printf("[PASS] %s\n", test_name);
+    printf("[PASS] %s (%.3f ms)\n", test_name, elapsed * 1000.0);
   }
 }
 
@@ -94,7 +108,9 @@ void skip_test(const char *test_name, const char *reason) {
 }
 
 int test_summary(void) {
-  printf("\nSummary: %d passed, %d failed, %d skipped\n", tests_passed,
-         tests_failed, tests_skipped);
+  printf("\nSummary: %d passed, %d failed, %d skipped; Total test time: %.3f "
+         "ms\n\n",
+         tests_passed, tests_failed, tests_skipped,
+         total_test_seconds * 1000.0);
   return tests_failed == 0 ? 0 : 1;
 }
