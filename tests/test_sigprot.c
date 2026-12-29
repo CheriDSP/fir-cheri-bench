@@ -116,6 +116,25 @@ static void test_output_buffer_too_small(void) {
   fir_delete(filter);
 }
 
+static void test_input_buffer_too_small(void) {
+  const float kernel[1] = {1.0f};
+  const size_t kernel_size = sizeof(kernel) / sizeof(kernel[0]);
+  const float input[2] = {1.0f, 2.0f};
+  const size_t n_samples = 4; // n_samples is 4 while input has 2 elements
+  float output[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+
+  fir_t *filter = fir_new(kernel, kernel_size);
+  REQUIRE(filter != NULL);
+
+  fir_block block = {.filter = filter,
+                     .input = input,
+                     .output = output,
+                     .n_samples = n_samples};
+  expect_sigprot(PROT_CHERI_BOUNDS, process_block, &block);
+
+  fir_delete(filter);
+}
+
 static void process_block_tag_cleared(void *context) {
   fir_block *block = (fir_block *)context;
   block->output = cheri_tag_clear(block->output);
@@ -202,11 +221,15 @@ int main(void) {
 
 #ifdef __CHERI_PURE_CAPABILITY__
   RUN_TEST(test_output_buffer_too_small);
+  RUN_TEST(test_input_buffer_too_small);
   RUN_TEST(test_output_pointer_tag_cleared);
   RUN_TEST(test_output_pointer_store_permission_removed);
   RUN_TEST(test_input_pointer_load_permission_removed);
 #else
   skip_test("test_output_buffer_too_small",
+            "requires purecap capability bounds not present in hybrid or plain "
+            "modes");
+  skip_test("test_input_buffer_too_small",
             "requires purecap capability bounds not present in hybrid or plain "
             "modes");
   skip_test("test_output_pointer_tag_cleared",
